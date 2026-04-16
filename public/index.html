@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Laundry System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="container">
+
+  <h2>Create Order</h2>
+
+  <input id="name" placeholder="Customer Name">
+  <input id="phone" placeholder="Phone Number">
+
+  <select id="type">
+    <option>Shirt</option>
+    <option>Pants</option>
+    <option>Saree</option>
+  </select>
+
+  <input id="qty" type="number" placeholder="Quantity">
+
+  <button onclick="add()">Add Garment</button>
+  <button onclick="create()">Create Order</button>
+
+  <h3>Garments</h3>
+  <ul id="list"></ul>
+
+  <h2>Orders</h2>
+
+  <input id="search" placeholder="Search name/phone">
+  
+  <select id="statusFilter">
+    <option value="">All</option>
+    <option>RECEIVED</option>
+    <option>PROCESSING</option>
+    <option>READY</option>
+    <option>DELIVERED</option>
+  </select>
+
+  <button onclick="filter()">Filter</button>
+  <button onclick="load()">Load Orders</button>
+
+  <ul id="orders"></ul>
+
+  <h2>Dashboard</h2>
+  <button onclick="loadDashboard()">Load Dashboard</button>
+  <div id="dashboard"></div>
+
+</div>
+
+<script>
+let garments = [];
+
+// ADD GARMENT
+function add() {
+  const type = document.getElementById("type").value;
+  const qty = document.getElementById("qty").value;
+
+  if (!qty) return alert("Enter quantity");
+
+  garments.push({ type, quantity: Number(qty) });
+  document.getElementById("list").innerHTML += `<li>${type} - ${qty}</li>`;
+}
+
+// CREATE ORDER
+async function create() {
+  const res = await fetch("/orders", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      customerName: document.getElementById("name").value,
+      phone: document.getElementById("phone").value,
+      garments
+    })
+  });
+
+  const data = await res.json();
+  alert("Order ID: " + data.orderId);
+  garments = [];
+}
+
+// LOAD ORDERS
+async function load() {
+  const res = await fetch("/orders");
+  const data = await res.json();
+  render(data);
+}
+
+// FILTER
+async function filter() {
+  const search = document.getElementById("search").value;
+  const status = document.getElementById("statusFilter").value;
+
+  let url = "/orders?";
+  if (search) url += `search=${search}&`;
+  if (status) url += `status=${status}`;
+
+  const res = await fetch(url);
+  const data = await res.json();
+
+  render(data);
+}
+
+// RENDER
+function render(data) {
+  let html = "";
+
+  data.forEach(o => {
+    html += `
+      <li>
+        <b>${o.customerName}</b> (${o.phone}) <br>
+        Status: ${o.status} <br>
+        Amount: ₹${o.totalAmount} <br>
+
+        <button onclick="update('${o.id}','PROCESSING')">Processing</button>
+        <button onclick="update('${o.id}','READY')">Ready</button>
+        <button onclick="update('${o.id}','DELIVERED')">Delivered</button>
+      </li>
+    `;
+  });
+
+  document.getElementById("orders").innerHTML = html;
+}
+
+// UPDATE STATUS
+async function update(id, status) {
+  await fetch(`/orders/${id}/status`, {
+    method: "PUT",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ status })
+  });
+
+  load();
+}
+
+// DASHBOARD
+async function loadDashboard() {
+  const res = await fetch("/dashboard");
+  const data = await res.json();
+
+  document.getElementById("dashboard").innerHTML = `
+    <p>Total Orders: ${data.totalOrders}</p>
+    <p>Total Revenue: ₹${data.totalRevenue}</p>
+    <p>Received: ${data.ordersPerStatus.RECEIVED}</p>
+    <p>Processing: ${data.ordersPerStatus.PROCESSING}</p>
+    <p>Ready: ${data.ordersPerStatus.READY}</p>
+    <p>Delivered: ${data.ordersPerStatus.DELIVERED}</p>
+  `;
+}
+</script>
+
+</body>
+</html>
